@@ -15,7 +15,8 @@ import (
 
 // Client is a JSON-RPC client that communicates over a WebSocket connection.
 type Client struct {
-	client *ws.Client
+	client   *ws.Client
+	requests chan *jsonrpc.RequestMsg
 
 	mux       sync.Mutex
 	inflights map[interface{}]*operation
@@ -81,8 +82,7 @@ func (c *Client) call(ctx context.Context, r *jsonrpc.Request, res interface{}) 
 	}
 
 	// Normalize the ID to make sure we can use it as a map key
-	var err error
-	r.ID, err = normalizeID(r.ID)
+	id, err := normalizeID(r.ID)
 	if err != nil {
 		return errorf(r, "%v", err)
 	}
@@ -95,20 +95,28 @@ func (c *Client) call(ctx context.Context, r *jsonrpc.Request, res interface{}) 
 
 	// We need to lock the inflights map as we are accessing it concurrently
 	c.mux.Lock()
-	c.inflights[r.ID] = op
+	if _, exists := c.inflights[id]; exists {
+		c.mux.Unlock()
+		return errorf(r, "duplicate request ID")
+	}
+	c.inflights[id] = op
 	c.mux.Unlock()
 	defer func() {
 		c.mux.Lock()
-		delete(c.inflights, r.ID)
+		delete(c.inflights, id)
 		c.mux.Unlock()
 	}()
 
 	// Send the request to the server
-	err = c.client.SendMessage(
-		ctx,
-		websocket.BinaryMessage,
-		func(w io.Writer) error { return json.NewEncoder(w).Encode(r) },
-	)
+	if c.requests != nil {
+		err = c.sendRequest(ctx, r)
+	} else {
+		err = c.client.SendMessage(
+			ctx,
+			websocket.BinaryMessage,
+			func(w io.Writer) error { return json.NewEncoder(w).Encode(r) },
+		)
+	}
 	if err != nil {
 		return errorWithErrorf(err, r, "SendMessage failed")
 	}
@@ -129,13 +137,11 @@ func (c *Client) call(ctx context.Context, r *jsonrpc.Request, res interface{}) 
 }
 
 func errorWithErrorf(err error, r *jsonrpc.Request, message string, args ...interface{}) error {
-	msg, _ := json.Marshal(r)
-	return autorest.NewErrorWithError(err, "jsonrpcws.Client", fmt.Sprintf("Call(%v)", string(msg)), nil, message, args...)
+	return autorest.NewErrorWithError(err, "jsonrpcws.Client", fmt.Sprintf("Call(%v)", r.Method), nil, message, args...)
 }
 
 func errorf(r *jsonrpc.Request, message string, args ...interface{}) error {
-	msg, _ := json.Marshal(r)
-	return autorest.NewError("jsonrpcws.Client", fmt.Sprintf("Call(%v)", string(msg)), message, args...)
+	return autorest.NewError("jsonrpcws.Client", fmt.Sprintf("Call(%v)", r.Method), message, args...)
 }
 
 // handleIncomingMessage handles incoming messages from the WebSocket client.
@@ -167,7 +173,10 @@ func (c *Client) handleIncomingMessage(msg *ws.IncomingMessage) error {
 	if ok {
 		// we need publish the response to channel with the lock held
 		// otherwise it could be closed during call() in case of context cancellation
-		op.result <- resp
+		select {
+		case op.result <- resp:
+		default:
+		}
 	}
 	c.mux.Unlock()
 
@@ -180,7 +189,17 @@ func (c *Client) handleIncomingMessage(msg *ws.IncomingMessage) error {
 
 // loop listens for incoming messages from the underlying WebSocket client.
 func (c *Client) loop() {
+	if c.requests != nil {
+		defer close(c.requests)
+	}
 	for msg := range c.client.Messages() {
+		if req, ok := msg.Value().(*jsonrpc.RequestMsg); ok && c.requests != nil && msg.Err() == nil {
+			select {
+			case c.requests <- req:
+			case <-c.closed:
+			}
+			continue
+		}
 		_ = c.handleIncomingMessage(msg)
 	}
 }
@@ -191,9 +210,9 @@ func (c *Client) Errors() <-chan error {
 
 func (c *Client) Stop(ctx context.Context) error {
 	c.closeOnce.Do(func() {
+		close(c.closed)
 		c.closeErr = c.client.Stop(ctx)
 		c.wg.Wait()
-		close(c.closed)
 	})
 
 	return c.closeErr
@@ -203,6 +222,8 @@ func (c *Client) Stop(ctx context.Context) error {
 // normalized ID appropriate for keying.
 func normalizeID(id interface{}) (interface{}, error) {
 	switch v := id.(type) {
+	case json.Number:
+		return v.Float64()
 	case string, float64, nil:
 		return v, nil
 	case int64: // clients sending int64 need to normalize to float64

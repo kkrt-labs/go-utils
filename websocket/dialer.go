@@ -105,6 +105,9 @@ func WithBaseURL(baseURL *url.URL) DialerDecorator {
 func WithHeaders(headers http.Header) DialerDecorator {
 	return func(d Dialer) Dialer {
 		return DialerFunc(func(ctx context.Context, urlStr string, requestHeader http.Header) (*websocket.Conn, *http.Response, error) {
+			if requestHeader == nil {
+				requestHeader = make(http.Header)
+			}
 			for key, values := range headers {
 				requestHeader[key] = values
 			}

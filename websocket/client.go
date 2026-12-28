@@ -301,9 +301,11 @@ func (c *Client) writeMessage(msg *outgoingMessage) {
 	}
 
 	// Write the message to the connection
-	msg.err <- msg.encode(writer)
-
-	_ = writer.Close()
+	err = msg.encode(writer)
+	if closeErr := writer.Close(); err == nil {
+		err = closeErr
+	}
+	msg.err <- err
 }
 
 // handlePong is called when a pong message is received
