@@ -111,6 +111,7 @@ func newTestCtx(t *testing.T) *testCtx {
 }
 
 func TestWsClientSendReceiveMsg(t *testing.T) {
+	const greeting = "hello"
 	t.Run("StartStop", func(t *testing.T) {
 		tt := newTestCtx(t)
 		defer tt.s.Close()
@@ -129,7 +130,7 @@ func TestWsClientSendReceiveMsg(t *testing.T) {
 		tt := newTestCtx(t)
 		defer tt.s.Close()
 
-		req := &jsonrpc.Request{ID: 1, Method: "test", Params: []string{"hello"}}
+		req := &jsonrpc.Request{ID: 1, Method: "test", Params: []string{greeting}}
 		res := new(string)
 
 		done := make(chan struct{})
@@ -168,7 +169,7 @@ func TestWsClientSendReceiveMsg(t *testing.T) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			defer cancel()
-			callErr = tt.c.Call(ctx, &jsonrpc.Request{ID: 1, Method: "test", Params: []string{"hello"}}, res)
+			callErr = tt.c.Call(ctx, &jsonrpc.Request{ID: 1, Method: "test", Params: []string{greeting}}, res)
 			close(done)
 		}()
 
@@ -195,7 +196,7 @@ func TestWsClientSendReceiveMsg(t *testing.T) {
 		done := make(chan struct{})
 		var callErr error
 		go func() {
-			callErr = tt.c.Call(context.TODO(), &jsonrpc.Request{ID: 1, Method: "test", Params: []string{"hello"}}, res)
+			callErr = tt.c.Call(context.TODO(), &jsonrpc.Request{ID: 1, Method: "test", Params: []string{greeting}}, res)
 			close(done)
 		}()
 
