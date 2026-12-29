@@ -13,20 +13,18 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"github.com/MadAppGang/httplog"
-	httplogzap "github.com/MadAppGang/httplog/zap"
 	"github.com/gorilla/mux"
 	"github.com/hellofresh/health-go/v5"
 	"github.com/justinas/alice"
 	"github.com/nmvalera/go-utils/app/svc"
 	"github.com/nmvalera/go-utils/log"
 	kkrthttp "github.com/nmvalera/go-utils/net/http"
+	"github.com/nmvalera/go-utils/net/http/accesslog"
 	"github.com/nmvalera/go-utils/tag"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 )
 
 type App struct {
@@ -75,6 +73,8 @@ func NewApp(cfg *Config, opts ...Option) (*App, error) {
 		healthzRouter:  mux.NewRouter(),
 		prometheus:     prometheus.NewRegistry(),
 	}
+
+	app.mainRouter.Use(accesslog.RouteTemplate)
 
 	// Set name and version from config
 	if cfg.Name != nil {
@@ -369,10 +369,7 @@ func (app *App) setMainHandler() {
 
 func (app *App) instrumentMiddleware() alice.Chain {
 	return alice.New(
-		// Log Requests on main router
-		httplog.LoggerWithConfig(httplog.LoggerConfig{
-			Formatter: httplogzap.ZapLogger(app.logger, zapcore.InfoLevel, ""),
-		}),
+		accesslog.Middleware(app.logger),
 		// Instrument main router with prometheus metrics
 		func(next http.Handler) http.Handler {
 			return promhttp.InstrumentMetricHandler(app.prometheus, next)
