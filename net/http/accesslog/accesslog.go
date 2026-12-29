@@ -60,6 +60,10 @@ func Middleware(logger *zap.Logger) func(http.Handler) http.Handler {
 			e := fromContext(params.Request.Context())
 			// httplog supplies the raw path and query. Replace both before formatting.
 			params.Path = "unmatched"
+			// net/http implicitly sends 200 when a handler returns without writing.
+			if params.StatusCode == 0 {
+				params.StatusCode = http.StatusOK
+			}
 			l := logger
 			if e != nil {
 				e.mu.Lock()

@@ -77,6 +77,7 @@ func TestConcurrentAccessFields(t *testing.T) {
 	entries := logs.All()
 	require.Len(t, entries, 1)
 	fields := entries[0].ContextMap()
+	require.Equal(t, int64(http.StatusOK), fields["StatusCode"])
 	for i := range 8 {
 		require.Equal(t, int64(i), fields[fmt.Sprintf("field_%d", i)])
 	}
