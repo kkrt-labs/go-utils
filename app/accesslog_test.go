@@ -15,10 +15,12 @@ import (
 )
 
 func TestMainAccessLog(t *testing.T) {
+	const userPath = "/users/{id}"
+	const unmatched = "unmatched"
 	a := newTestApp(t)
 	core, logs := observer.New(zap.InfoLevel)
 	a.logger = zap.New(core)
-	a.mainRouter.HandleFunc("/users/{id}", func(w http.ResponseWriter, r *http.Request) {
+	a.mainRouter.HandleFunc(userPath, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("deny") != "" {
 			w.WriteHeader(http.StatusForbidden)
 			return
@@ -33,10 +35,10 @@ func TestMainAccessLog(t *testing.T) {
 		method, url, path string
 		status            int
 	}{
-		{"GET", "/users/private-value?code=private-code&state=private-state", "/users/{id}", 204},
-		{"GET", "/users/private-value?deny=true", "/users/{id}", 403},
-		{"POST", "/users/private-value", "unmatched", 405},
-		{"GET", "/private-path?token=private-token", "unmatched", 404},
+		{"GET", "/users/private-value?code=private-code&state=private-state", userPath, 204},
+		{"GET", "/users/private-value?deny=true", userPath, 403},
+		{"POST", "/users/private-value", unmatched, 405},
+		{"GET", "/private-path?token=private-token", unmatched, 404},
 	} {
 		req := httptest.NewRequest(tc.method, tc.url, http.NoBody)
 		req.Header.Set("Authorization", "Bearer private-auth")

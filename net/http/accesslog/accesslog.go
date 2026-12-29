@@ -13,6 +13,8 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
+const unmatchedPath = "unmatched"
+
 type contextKey struct{}
 
 type entry struct {
@@ -59,7 +61,7 @@ func Middleware(logger *zap.Logger) func(http.Handler) http.Handler {
 		Formatter: func(params httplog.LogFormatterParams) string {
 			e := fromContext(params.Request.Context())
 			// httplog supplies the raw path and query. Replace both before formatting.
-			params.Path = "unmatched"
+			params.Path = unmatchedPath
 			// net/http implicitly sends 200 when a handler returns without writing.
 			if params.StatusCode == 0 {
 				params.StatusCode = http.StatusOK
@@ -78,7 +80,7 @@ func Middleware(logger *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		logged := record(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), contextKey{}, &entry{path: "unmatched"})
+			ctx := context.WithValue(r.Context(), contextKey{}, &entry{path: unmatchedPath})
 			logged.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
