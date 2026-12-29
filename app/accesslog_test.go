@@ -38,7 +38,7 @@ func TestMainAccessLog(t *testing.T) {
 		{"POST", "/users/private-value", "unmatched", 405},
 		{"GET", "/private-path?token=private-token", "unmatched", 404},
 	} {
-		req := httptest.NewRequest(tc.method, tc.url, nil)
+		req := httptest.NewRequest(tc.method, tc.url, http.NoBody)
 		req.Header.Set("Authorization", "Bearer private-auth")
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -73,7 +73,7 @@ func TestConcurrentAccessFields(t *testing.T) {
 		}
 		wg.Wait()
 	}))
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/private", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/private", http.NoBody))
 	entries := logs.All()
 	require.Len(t, entries, 1)
 	fields := entries[0].ContextMap()
