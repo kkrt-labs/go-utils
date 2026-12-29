@@ -594,6 +594,25 @@ The `app` package integrates several production-ready libraries:
 - **[MadAppGang/httplog](https://github.com/MadAppGang/httplog)**: HTTP request logging
   - *Rationale*: Structured HTTP access logs with zap integration
 
+## HTTP access logs
+
+The main entrypoint writes one Zap entry per completed request. The message
+is `HTTP request`. The `Path` field contains a mux route template such as
+`/items/{id}` or `unmatched` when no template is available, including 404
+and 405 responses. The raw path and query string are excluded.
+
+Handlers and middleware can add trusted fields before returning. Import
+`github.com/nmvalera/go-utils/net/http/accesslog` and use the request context.
+
+```go
+accesslog.AddFields(r.Context(), zap.String("principal_id", localID))
+```
+
+Fields belong to the current request only. Calls outside the access logger
+are safe and have no effect. Keep credentials, raw parameters and personal
+data out of additional fields. Use the structured `Path` field for dashboards
+that previously parsed the message.
+
 ## Best Practices
 
 ### 1. Service Organization
