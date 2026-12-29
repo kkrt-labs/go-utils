@@ -591,7 +591,7 @@ The `app` package integrates several production-ready libraries:
 - **[spf13/pflag](https://github.com/spf13/pflag)**: POSIX/GNU-style flags
   - *Rationale*: Drop-in replacement for Go's flag package with better POSIX compliance
 
-- **[MadAppGang/httplog](https://github.com/MadAppGang/httplog)**: HTTP request logging
+- **[felixge/httpsnoop](https://github.com/felixge/httpsnoop)** measures response status, size and duration
   - *Rationale*: Structured HTTP access logs with zap integration
 
 ## HTTP access logs
@@ -600,6 +600,11 @@ The main entrypoint writes one Zap entry per completed request. The message
 is `HTTP request`. The `Path` field contains a mux route template such as
 `/items/{id}` or `unmatched` when no template is available, including 404
 and 405 responses. The raw path and query string are excluded.
+
+The logger writes `Method`, `StatusCode`, `BodySize` (bytes written), `Latency`,
+`TimeStamp`, `RouterName` and `ClientIP`. For compatibility, `ClientIP` uses the
+first address in `X-Forwarded-For`, then `X-Real-IP`, then the connection peer.
+Forwarded addresses can be supplied by callers. Treat them as unverified.
 
 Handlers and middleware can add trusted fields before returning. Import
 `github.com/nmvalera/go-utils/net/http/accesslog` and use the request context.
