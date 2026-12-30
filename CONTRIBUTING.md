@@ -105,3 +105,23 @@ This ensures consistency and enables automated tooling.
 #### Merging Strategy
 
 We use the [Squash & Merge](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges#squash-and-merge-your-commits) strategy for merging changes. This ensures that all commits in your branch are combined into a single, concise commit in the `main` branch.
+
+## Codex reviews
+
+On the maintainer's workstation, run `~/.local/bin/elizeba-codex go-utils verify`
+and check that the only result is `nmvalera/go-utils`. Use the same command
+prefix with `push BRANCH` and `pr create --base main --head BRANCH`.
+The App cannot push workflow changes. A maintainer must push those branches
+before the App opens the PR. Keep private issue details and logs out of
+this public repository.
+
+Verify that `elizeba-codex[bot]` opened the PR and that GitHub requested
+review from `@nmvalera`. The local task polls every ten minutes while the
+workstation is available. Only the owner's feedback can trigger edits.
+Test fixes in an isolated worktree, push without force, reply to the
+original comments and request another review. The owner resolves threads
+and approves the final revision.
+
+Use native squash auto-merge once required CI is configured. GitHub requires
+code owner approval and resolved threads. New code changes invalidate stale
+approvals. Never use administrator bypass for a bot PR.
