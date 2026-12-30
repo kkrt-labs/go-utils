@@ -7,10 +7,8 @@ on:
     paths:
       - "**/*.go"
       - "go.*"
+  # Required checks must report a result even on documentation-only PRs.
   pull_request:
-    paths:
-      - "**/*.go"
-      - "go.*"
 
 env:
   GO_VERSION: 1.24.1
